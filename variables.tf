@@ -17,6 +17,11 @@ Optional:
         - hidden (optional)
         - name (required)
         - type (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -35,6 +40,85 @@ EOT
       name               = string
       type               = string
     })))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        contains(["Alert", "AppCenterError", "ComputerGroup", "InsightsMetrics", "Operation", "Usage"], v.name)
+      )
+    ])
+    error_message = "must be one of: Alert, AppCenterError, ComputerGroup, InsightsMetrics, Operation, Usage"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.display_name == null || (length(v.display_name) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.description == null || (length(v.description) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.column == null || alltrue([for item in v.column : (can(regex(".*_CF", item.name)))])
+      )
+    ])
+    error_message = "`column.name` must end with '_CF'"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.column == null || alltrue([for item in v.column : (contains(["boolean", "dateTime", "dynamic", "guid", "int", "long", "real", "string"], item.type))])
+      )
+    ])
+    error_message = "must be one of: boolean, dateTime, dynamic, guid, int, long, real, string"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.column == null || alltrue([for item in v.column : (item.description == null || (length(item.description) > 0))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.column == null || alltrue([for item in v.column : (item.display_name == null || (length(item.display_name) > 0))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.retention_in_days == null || (v.retention_in_days >= 4 && v.retention_in_days <= 730)
+      )
+    ])
+    error_message = "must be between 4 and 730"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.log_analytics_workspace_table_microsofts : (
+        v.total_retention_in_days == null || ((v.total_retention_in_days >= 4 && v.total_retention_in_days <= 730) || (contains([1095, 1460, 1826, 2191, 2556, 2922, 3288, 3653, 4018, 4383], v.total_retention_in_days)))
+      )
+    ])
+    error_message = "any of: must be between 4 and 730; must be one of: 1095, 1460, 1826, 2191, 2556, 2922, 3288, 3653, 4018, 4383"
+  }
+  # Note: 2 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
